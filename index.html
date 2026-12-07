@@ -286,6 +286,24 @@
       100% { opacity: 1; transform: scale(1); }
     }
 
+    /* 祝福语样式 */
+    .blessing {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #ffd966;
+      letter-spacing: 2px;
+      margin-top: 4px;
+      margin-bottom: 16px;
+      text-shadow: 0 0 10px rgba(255, 217, 102, 0.4);
+      animation: blessingGlow 2s infinite alternate;
+    }
+
+    @keyframes blessingGlow {
+      0% { opacity: 0.8; text-shadow: 0 0 5px rgba(255, 217, 102, 0.2); }
+      100% { opacity: 1; text-shadow: 0 0 15px rgba(255, 217, 102, 0.8); }
+    }
+
+    /* 心跳感数值样式基础 */
     .money-display {
       font-size: 4.2rem;
       font-weight: 800;
@@ -300,6 +318,8 @@
       align-items: baseline;
       gap: 8px;
       word-break: break-word;
+      transform-origin: center;
+      will-change: transform;
     }
 
     .money-display .currency {
@@ -418,7 +438,6 @@
       border-bottom-color: #ffd966;
     }
 
-    /* 隐藏/显示页面 */
     .page {
       display: none;
     }
@@ -427,7 +446,6 @@
       display: block;
     }
 
-    /* 给实时页顶部留点空间 */
     .page-live {
       padding-top: 10px;
     }
@@ -444,7 +462,6 @@
       <div class="subhead">设置薪资与工作时间 · 然后查看实时收入</div>
 
       <div class="input-section">
-        <!-- 薪资类型 + 数值 -->
         <div class="salary-row">
           <div class="salary-type" id="salaryTypeGroup">
             <button data-type="monthly" class="active">月薪</button>
@@ -456,7 +473,6 @@
           </div>
         </div>
 
-        <!-- 上班时间 -->
         <div class="time-row">
           <div class="time-item">
             <label>上班时间</label>
@@ -493,17 +509,19 @@
       </h1>
       <div class="subhead">每秒自动更新 · 进度条查看下班倒计时</div>
 
-      <!-- 实时面板 -->
       <div class="live-panel">
         <div class="working-badge" id="workingBadge">
           <span class="dot off" id="statusDot"></span>
           <span id="workingStatusText">未到上班时间</span>
         </div>
 
+        <div class="blessing">✨ 财源滚滚来 ✨</div>
+
         <div class="live-label">
           <span class="pulse"></span> 实时累计收入
         </div>
 
+        <!-- 动态数字 -->
         <div class="money-display" id="moneyDisplay">
           <span class="currency">¥</span>
           <span id="moneyInteger">0</span>
@@ -514,7 +532,6 @@
           ⏳ 等待上班…
         </div>
 
-        <!-- 进度条 -->
         <div class="progress-container">
           <div class="progress-label">
             <span class="left" id="progressLabelLeft">今日进度</span>
@@ -538,17 +555,13 @@
 
   <script>
     (function() {
-      // ---------- 全局状态 ----------
-      // 当前薪资类型: 'monthly', 'daily', 'yearly'
       let currentSalaryType = 'monthly';
 
-      // 页面元素
       const pageSetup = document.getElementById('pageSetup');
       const pageLive = document.getElementById('pageLive');
       const goLiveBtn = document.getElementById('goLiveBtn');
       const backToSetup = document.getElementById('backToSetup');
 
-      // 设置页输入
       const salaryTypeGroup = document.getElementById('salaryTypeGroup');
       const salaryInput = document.getElementById('salaryInput');
       const startTimeInput = document.getElementById('startTime');
@@ -556,7 +569,7 @@
       const breakHoursInput = document.getElementById('breakHours');
       const errorMsgSetup = document.getElementById('errorMsgSetup');
 
-      // 实时页显示
+      const moneyDisplay = document.getElementById('moneyDisplay');
       const moneyInteger = document.getElementById('moneyInteger');
       const moneyDecimal = document.getElementById('moneyDecimal');
       const workingBadge = document.getElementById('workingBadge');
@@ -568,19 +581,13 @@
       const progressLabelLeft = document.getElementById('progressLabelLeft');
       const errorMsgLive = document.getElementById('errorMsgLive');
 
-      // 定时器
       let timerId = null;
+      let lastEarnings = 0;
 
-      // ---------- 工具函数 ----------
       function timeToMinutes(timeStr) {
         if (!timeStr) return 0;
         const [h, m] = timeStr.split(':').map(Number);
         return h * 60 + m;
-      }
-
-      function getCurrentMinutes() {
-        const now = new Date();
-        return now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60 + now.getMilliseconds() / 60000;
       }
 
       function formatMoneyParts(value) {
@@ -593,20 +600,14 @@
         };
       }
 
-      // ---------- 计算核心 (基于设置页的输入) ----------
       function getDailySalary() {
         const salary = parseFloat(salaryInput.value);
         if (isNaN(salary) || salary < 0) return 0;
-
         switch (currentSalaryType) {
-          case 'monthly':
-            return salary / 21.75;
-          case 'daily':
-            return salary;
-          case 'yearly':
-            return salary / 250;
-          default:
-            return 0;
+          case 'monthly': return salary / 21.75;
+          case 'daily': return salary;
+          case 'yearly': return salary / 250;
+          default: return 0;
         }
       }
 
@@ -617,9 +618,8 @@
         if (isNaN(breakHours) || breakHours < 0) breakHours = 0;
 
         let totalMinutes = endMin - startMin;
-        if (totalMinutes < 0) {
-          totalMinutes += 24 * 60;
-        }
+        if (totalMinutes < 0) totalMinutes += 24 * 60;
+        
         const breakMinutes = breakHours * 60;
         const actualWorkMinutes = Math.max(0, totalMinutes - breakMinutes);
         return actualWorkMinutes / 60;
@@ -632,7 +632,6 @@
         return dailySalary / (workHours * 3600);
       }
 
-      // 获取工作状态：包含进度信息
       function getWorkStatus() {
         const now = new Date();
         const currentMinutes = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60 + now.getMilliseconds() / 60000;
@@ -652,33 +651,23 @@
         const actualWorkMinutes = Math.max(0, totalWorkMinutes - breakMinutes);
         const totalSecondsInWorkday = actualWorkMinutes * 60;
 
-        // 计算当前是否在上班
         let isInWorkPeriod = false;
         let currentMinutesAdjusted = currentMinutes;
 
         if (isCrossDay) {
-          if (currentMinutes < startMin) {
-            currentMinutesAdjusted = currentMinutes + 24 * 60;
-          }
-          if (currentMinutesAdjusted >= startMin && currentMinutesAdjusted < endMin) {
-            isInWorkPeriod = true;
-          }
+          if (currentMinutes < startMin) currentMinutesAdjusted = currentMinutes + 24 * 60;
+          if (currentMinutesAdjusted >= startMin && currentMinutesAdjusted < endMin) isInWorkPeriod = true;
         } else {
-          if (currentMinutes >= startMin && currentMinutes < endMin) {
-            isInWorkPeriod = true;
-          }
+          if (currentMinutes >= startMin && currentMinutes < endMin) isInWorkPeriod = true;
         }
 
-        // 计算已工作秒数 (扣除休息)
         let secondsWorked = 0;
         if (isInWorkPeriod) {
           let elapsedSeconds = 0;
           if (isCrossDay) {
             let adjustedStart = startMin;
             let adjustedCurrent = currentMinutes;
-            if (currentMinutes < startMin) {
-              adjustedCurrent = currentMinutes + 24 * 60;
-            }
+            if (currentMinutes < startMin) adjustedCurrent = currentMinutes + 24 * 60;
             elapsedSeconds = (adjustedCurrent - adjustedStart) * 60;
           } else {
             elapsedSeconds = (currentMinutes - startMin) * 60;
@@ -686,32 +675,20 @@
           const breakSeconds = breakHours * 3600;
           secondsWorked = Math.max(0, Math.min(elapsedSeconds - breakSeconds, totalSecondsInWorkday));
         } else {
-          // 判断是否下班
           let isAfterWork = false;
           if (isCrossDay) {
-            if (currentMinutes >= endMin || (currentMinutes < startMin && currentMinutes + 24*60 >= endMin)) {
-              isAfterWork = true;
-            }
+            if (currentMinutes >= endMin || (currentMinutes < startMin && currentMinutes + 24*60 >= endMin)) isAfterWork = true;
           } else {
             if (currentMinutes >= endMin) isAfterWork = true;
           }
-          if (isAfterWork) {
-            secondsWorked = totalSecondsInWorkday;
-          } else {
-            secondsWorked = 0;
-          }
+          if (isAfterWork) secondsWorked = totalSecondsInWorkday;
         }
 
-        // 计算进度百分比 (0~100)
         let progress = 0;
-        if (totalSecondsInWorkday > 0) {
-          progress = (secondsWorked / totalSecondsInWorkday) * 100;
-        }
+        if (totalSecondsInWorkday > 0) progress = (secondsWorked / totalSecondsInWorkday) * 100;
         progress = Math.min(100, Math.max(0, progress));
 
-        // 状态消息
         let message = '';
-        let isWorking = isInWorkPeriod;
         let isAfterWork = false;
         if (!isInWorkPeriod) {
           if (isCrossDay) {
@@ -721,15 +698,11 @@
             else if (currentMinutes >= endMin) {
               message = '🏁 已下班';
               isAfterWork = true;
-            }
-            else message = '☕ 休息中';
+            } else message = '☕ 休息中';
           }
         } else {
           message = '💼 工作中';
         }
-
-        // 下班时间文本 (用于进度条右侧)
-        const endTimeStr = endTimeInput.value;
 
         return {
           isWorking: isInWorkPeriod,
@@ -738,103 +711,82 @@
           totalSecondsInWorkday: totalSecondsInWorkday,
           progress: progress,
           message: message,
-          endTimeStr: endTimeStr
+          endTimeStr: endTimeInput.value
         };
       }
 
-      // ---------- 更新实时页 UI ----------
       function updateLiveDisplay() {
         errorMsgLive.textContent = '';
-
         const salaryVal = parseFloat(salaryInput.value);
-        if (isNaN(salaryVal) || salaryVal < 0) {
-          errorMsgLive.textContent = '薪资设置无效，请返回修改';
-          return;
-        }
-
+        if (isNaN(salaryVal) || salaryVal < 0) return;
         const workHours = getWorkHoursPerDay();
-        if (workHours <= 0) {
-          errorMsgLive.textContent = '工作时长必须大于0，请返回修改时间';
-          return;
-        }
+        if (workHours <= 0) return;
 
         const perSecond = getEarningsPerSecond();
         const status = getWorkStatus();
 
-        // 计算当前显示的金额
         let currentEarnings = 0;
-        if (status.isWorking) {
-          currentEarnings = perSecond * status.secondsWorked;
-        } else {
-          if (status.isAfterWork) {
-            currentEarnings = perSecond * status.totalSecondsInWorkday;
-          } else {
-            currentEarnings = 0;
-          }
-        }
+        if (status.isWorking) currentEarnings = perSecond * status.secondsWorked;
+        else if (status.isAfterWork) currentEarnings = perSecond * status.totalSecondsInWorkday;
 
         const parts = formatMoneyParts(currentEarnings);
         moneyInteger.textContent = parts.integer;
         moneyDecimal.textContent = parts.decimal;
 
-        // 更新状态徽章
+        // 💓 心跳动画：只要金额变化，就跳动一次
+        if (currentEarnings > lastEarnings) {
+          // 放大 1.04 倍，然后弹回
+          moneyDisplay.animate([
+            { transform: 'scale(1)' },
+            { transform: 'scale(1.04)' },
+            { transform: 'scale(1)' }
+          ], {
+            duration: 250, // 一次心跳 0.25 秒，节奏更舒缓
+            easing: 'ease-out'
+          });
+        }
+        lastEarnings = currentEarnings;
+
         if (status.isWorking) {
           statusDot.classList.remove('off');
-          statusDot.classList.add('on');
           workingStatusText.textContent = '工作中';
           workingBadge.style.borderColor = 'rgba(52, 211, 153, 0.5)';
           workingBadge.style.background = 'rgba(52, 211, 153, 0.1)';
         } else {
           statusDot.classList.add('off');
-          statusDot.classList.remove('on');
-          if (status.isAfterWork) {
-            workingStatusText.textContent = '已下班';
-          } else {
-            workingStatusText.textContent = '未上班';
-          }
+          workingStatusText.textContent = status.isAfterWork ? '已下班' : '未上班';
           workingBadge.style.borderColor = 'rgba(248, 113, 113, 0.3)';
           workingBadge.style.background = 'rgba(248, 113, 113, 0.05)';
         }
 
         statusMessage.textContent = status.message;
 
-        // 更新进度条
         const progress = status.progress;
         progressBarFill.style.width = progress + '%';
-        progressTime.textContent = Math.round(progress) + '%';
-        progressLabelLeft.textContent = status.isAfterWork ? '今日已完成' : '今日进度';
-
-        // 如果进度100%，进度条变绿
+        
         if (progress >= 100) {
           progressBarFill.classList.add('full');
           progressLabelLeft.textContent = '🎉 已下班';
         } else {
           progressBarFill.classList.remove('full');
+          progressLabelLeft.textContent = '今日进度';
         }
 
-        // 右侧显示下班时间
         progressTime.textContent = status.endTimeStr + ' · ' + Math.round(progress) + '%';
-      }
-
-      // ---------- 主循环 ----------
-      function liveTick() {
-        updateLiveDisplay();
       }
 
       function startLiveTimer() {
         if (timerId) clearInterval(timerId);
+        lastEarnings = 0;
         updateLiveDisplay();
-        timerId = setInterval(updateLiveDisplay, 200);
+        // 频率改回 1000 毫秒（1秒），数字一秒跳一次
+        timerId = setInterval(updateLiveDisplay, 1000);
       }
 
       function stopLiveTimer() {
-        if (timerId) {
-          clearInterval(timerId);
-          timerId = null;
-        }
+        if (timerId) { clearInterval(timerId); timerId = null; }
       }
 
-      // ---------- 页面切换 ----------
       function showSetupPage() {
         pageSetup.classList.add('active');
         pageLive.classList.remove('active');
@@ -842,73 +794,37 @@
       }
 
       function showLivePage() {
-        // 验证设置页输入
         const salaryVal = parseFloat(salaryInput.value);
-        if (isNaN(salaryVal) || salaryVal < 0) {
-          errorMsgSetup.textContent = '请输入有效的薪资数值';
-          return;
-        }
-        if (!startTimeInput.value || !endTimeInput.value) {
-          errorMsgSetup.textContent = '请填写完整的上、下班时间';
-          return;
-        }
-        const breakHours = parseFloat(breakHoursInput.value);
-        if (isNaN(breakHours) || breakHours < 0) {
-          errorMsgSetup.textContent = '休息时长不能为负数';
-          return;
-        }
-        const workHours = getWorkHoursPerDay();
-        if (workHours <= 0) {
-          errorMsgSetup.textContent = '工作时长必须大于0，请检查时间设置';
-          return;
-        }
-
+        if (isNaN(salaryVal) || salaryVal < 0) { errorMsgSetup.textContent = '请输入有效的薪资数值'; return; }
+        if (!startTimeInput.value || !endTimeInput.value) { errorMsgSetup.textContent = '请填写完整的上、下班时间'; return; }
+        
         errorMsgSetup.textContent = '';
         pageSetup.classList.remove('active');
         pageLive.classList.add('active');
         startLiveTimer();
       }
 
-      // ---------- 事件绑定 ----------
-      // 薪资类型切换
       salaryTypeGroup.addEventListener('click', (e) => {
         const btn = e.target.closest('button');
         if (!btn) return;
-        const type = btn.dataset.type;
-        if (!type) return;
         document.querySelectorAll('#salaryTypeGroup button').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
-        currentSalaryType = type;
+        currentSalaryType = btn.dataset.type;
       });
 
-      // 进入实时页
       goLiveBtn.addEventListener('click', showLivePage);
+      backToSetup.addEventListener('click', (e) => { e.preventDefault(); showSetupPage(); });
 
-      // 返回设置页
-      backToSetup.addEventListener('click', (e) => {
-        e.preventDefault();
-        showSetupPage();
-      });
-
-      // 页面可见性变化时处理定时器
       document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
-          if (timerId) {
-            clearInterval(timerId);
-            timerId = null;
-          }
+          if (timerId) { clearInterval(timerId); timerId = null; }
         } else {
-          // 如果当前在实时页且定时器已停止，则重启
-          if (pageLive.classList.contains('active') && !timerId) {
-            startLiveTimer();
-          }
+          if (pageLive.classList.contains('active') && !timerId) startLiveTimer();
         }
       });
 
-      // 初始化：确保设置页显示，定时器关闭
       showSetupPage();
     })();
   </script>
-
 </body>
 </html>
