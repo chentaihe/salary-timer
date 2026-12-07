@@ -413,7 +413,7 @@
       width: 0%;
       background: linear-gradient(90deg, #ffd966, #ffe9a7, #ffd966);
       border-radius: 20px;
-      transition: width 0.2s ease;
+      transition: width 0.5s ease;
       box-shadow: 0 0 10px rgba(255, 217, 102, 0.5);
     }
 
@@ -733,15 +733,14 @@
         moneyInteger.textContent = parts.integer;
         moneyDecimal.textContent = parts.decimal;
 
-        // 💓 心跳动画：只要金额变化，就跳动一次
+        // 心跳动画：只要金额变化，就跳动一次
         if (currentEarnings > lastEarnings) {
-          // 放大 1.04 倍，然后弹回
           moneyDisplay.animate([
             { transform: 'scale(1)' },
             { transform: 'scale(1.04)' },
             { transform: 'scale(1)' }
           ], {
-            duration: 250, // 一次心跳 0.25 秒，节奏更舒缓
+            duration: 250,
             easing: 'ease-out'
           });
         }
@@ -761,17 +760,18 @@
 
         statusMessage.textContent = status.message;
 
+        // 进度条更新
         const progress = status.progress;
         progressBarFill.style.width = progress + '%';
         
+        // 左侧固定文字，右侧显示 时间+百分比
         if (progress >= 100) {
           progressBarFill.classList.add('full');
-          progressLabelLeft.textContent = '🎉 已下班';
+          progressLabelLeft.textContent = '🎉 今日已完成';
         } else {
           progressBarFill.classList.remove('full');
           progressLabelLeft.textContent = '今日进度';
         }
-
         progressTime.textContent = status.endTimeStr + ' · ' + Math.round(progress) + '%';
       }
 
@@ -779,8 +779,7 @@
         if (timerId) clearInterval(timerId);
         lastEarnings = 0;
         updateLiveDisplay();
-        // 频率改回 1000 毫秒（1秒），数字一秒跳一次
-        timerId = setInterval(updateLiveDisplay, 1000);
+        timerId = setInterval(updateLiveDisplay, 1000); // 1秒刷新
       }
 
       function stopLiveTimer() {
